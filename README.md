@@ -67,6 +67,10 @@ automation/
   config.example.sh     Konfigurationsvorlage (nach config.sh kopieren)
   examples/
     com.example.slack-listener.plist   Beispiel-LaunchAgent (macOS)
+security/
+  README.md             Least Privilege für das Agenten-Konto: Prinzip, drei Regeln, Gegenprobe
+  sudoers-agent-allowlist.example   sudo-Positivliste (nur launchctl für eigene Dienste)
+  sudo-or-print.sh      Root-Befehl nur bei Freigabe ausführen, sonst ausgeben
 ```
 
 ## Zwei Konfigurationswege — wichtig zu verstehen

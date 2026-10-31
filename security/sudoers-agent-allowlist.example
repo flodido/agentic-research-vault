@@ -1,0 +1,54 @@
+# /etc/sudoers.d/agent – feste Root-Freigaben für ein unprivilegiertes Agenten-Konto
+#
+# Das Agenten-Konto (hier: "agent") ist kein Admin. Diese Datei erlaubt ihm genau
+# die Befehle unten ohne Passwort, sonst nichts. Grundsätze:
+#   - nur vollständige Befehle mit festen Argumenten, keine Platzhalter (*)
+#   - keine Editoren, Shells, Interpreter, cp/tee/chown, kein Paketmanager
+#   - bootstrap nur für root-eigene Plists in /Library/LaunchDaemons, deren
+#     Dienst als "agent" läuft (UserName) – Neustart des eigenen Codes, kein root
+#   - Root-Dienste, auf die der Agent angewiesen ist (z. B. ein Reverse-Proxy),
+#     nur kickstart: ihr Programm gehört root, der Agent kann es nicht ändern
+#
+# Einbau (als Admin-Benutzer, NICHT aus der Agenten-Sitzung):
+#   sudo visudo -cf <diese Datei>
+#   sudo install -o root -g wheel -m 440 <diese Datei> /etc/sudoers.d/agent
+#   sudo visudo -c
+# Entfernen: sudo rm /etc/sudoers.d/agent
+#
+# Labels unten durch die eigenen Dienst-Labels ersetzen. Jede Zeile ist ein
+# vollständiger Befehl; eine neue Zeile je Dienst und Aktion.
+
+# --- Dienste, die als "agent" laufen: neu starten --------------------------
+Cmnd_Alias AGENT_KICK = \
+    /bin/launchctl kickstart -k system/com.example.agent-listener, \
+    /bin/launchctl kickstart -k system/com.example.agent-dispatcher
+
+# --- dieselben Dienste: stoppen (bootout = sofort, disable = bleibt aus) ---
+Cmnd_Alias AGENT_STOP = \
+    /bin/launchctl bootout system/com.example.agent-listener, \
+    /bin/launchctl bootout system/com.example.agent-dispatcher, \
+    /bin/launchctl disable system/com.example.agent-listener, \
+    /bin/launchctl disable system/com.example.agent-dispatcher
+
+# --- dieselben Dienste: starten (enable + bootstrap der root-eigenen Plist) -
+Cmnd_Alias AGENT_START = \
+    /bin/launchctl enable system/com.example.agent-listener, \
+    /bin/launchctl enable system/com.example.agent-dispatcher, \
+    /bin/launchctl bootstrap system /Library/LaunchDaemons/com.example.agent-listener.plist, \
+    /bin/launchctl bootstrap system /Library/LaunchDaemons/com.example.agent-dispatcher.plist
+
+# --- Root-Dienste mit root-eigenem Programm: nur neu starten ---------------
+Cmnd_Alias AGENT_ROOT_KICK = \
+    /bin/launchctl kickstart -k system/com.example.reverse-proxy
+
+agent ALL=(root) NOPASSWD: AGENT_KICK, AGENT_STOP, AGENT_START, AGENT_ROOT_KICK
+
+# --- Linux-Entsprechung (systemd) -------------------------------------------
+# Cmnd_Alias AGENT_SYSTEMD = \
+#     /usr/bin/systemctl restart agent-listener.service, \
+#     /usr/bin/systemctl restart agent-dispatcher.service, \
+#     /usr/bin/systemctl stop agent-listener.service, \
+#     /usr/bin/systemctl stop agent-dispatcher.service, \
+#     /usr/bin/systemctl start agent-listener.service, \
+#     /usr/bin/systemctl start agent-dispatcher.service
+# agent ALL=(root) NOPASSWD: AGENT_SYSTEMD
